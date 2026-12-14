@@ -63,6 +63,11 @@ jobs:
           TITLE: ${{ steps.meta.outputs.title }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Signer: build-image at @v1, or pinned by SHA to a v1.X.Y release commit (INFRA-292). Only the Release App
+          # and org admins can create v* tags, so a pin to any other commit is refused. Fails closed if the list fails.
+          pins=$(gh api --paginate "repos/fjcloudaiconsulting/.github/tags?per_page=100" \
+            --jq '.[] | select(.name | test("^v1\\.[0-9]+\\.[0-9]+$")) | .commit.sha' | grep -xE '[0-9a-f]{40}' | paste -sd'|' -)
+          signer="^https://github\.com/fjcloudaiconsulting/\.github/\.github/workflows/build-image\.yml@(refs/tags/v1|$pins)$"
           err=$(mktemp)
           # .Image is one config for a single-platform image, a map of platform -> config for an index.
           if img=$(docker buildx imagetools inspect "$TAG" --format '{{json .Image}}' 2>"$err"); then
@@ -77,10 +82,10 @@ jobs:
               echo "$TAG is not a linux/amd64 + linux/arm64 index of $TITLE; rebuilding" >&2
               echo "skip=false" >> "$GITHUB_OUTPUT"
             # Labels are not proof: any workflow with packages: write can push a sha- tag. Skip only an index this
-            # workflow (@v1) built and attested from main at this commit; anything else is rebuilt over (INFRA-107).
+            # workflow (@v1 or a v1.X.Y SHA pin) built and attested from main at this commit; anything else is rebuilt over (INFRA-107).
             elif gh attestation verify "oci://$TAG" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" \
                 --source-ref refs/heads/main --deny-self-hosted-runners \
-                --cert-identity "https://github.com/fjcloudaiconsulting/.github/.github/workflows/build-image.yml@refs/tags/v1" >/dev/null; then
+                --cert-identity-regex "$signer" >/dev/null; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
             else
               echo "$TAG has no build-image provenance for $GITHUB_SHA on main; rebuilding" >&2
