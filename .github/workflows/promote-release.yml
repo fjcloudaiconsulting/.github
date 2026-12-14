@@ -45,6 +45,11 @@ jobs:
               cat "$err" >&2; exit 1
             fi
           }
+          # Signer: build-image at @v1, or pinned by SHA to a v1.X.Y release commit (INFRA-292). Only the Release App
+          # and org admins can create v* tags, so a pin to any other commit is refused. Fails closed if the list fails.
+          pins=$(gh api --paginate "repos/fjcloudaiconsulting/.github/tags?per_page=100" \
+            --jq '.[] | select(.name | test("^v1\\.[0-9]+\\.[0-9]+$")) | .commit.sha' | grep -xE '[0-9a-f]{40}' | paste -sd'|' -)
+          signer="^https://github\.com/fjcloudaiconsulting/\.github/\.github/workflows/build-image\.yml@(refs/tags/v1|$pins)$"
           for img in $IMAGES; do
             [[ $img =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]] || { echo "bad image name: $img" >&2; exit 1; }
             ref=ghcr.io/${GITHUB_REPOSITORY,,}/$img
@@ -52,10 +57,10 @@ jobs:
             inspect "$src" '{{json .Manifest}}' || { echo "no sha- image for $rel ($img); never rebuilt by design" >&2; exit 1; }
             digest=$(jq -r .digest <<<"$OUT")
             # Labels are not proof: any workflow with packages: write can push a sha- tag. Release only a digest that
-            # build-image (@v1) built and attested from main at the release commit (INFRA-107).
+            # build-image (@v1 or a v1.X.Y SHA pin) built and attested from main at the release commit (INFRA-107).
             gh attestation verify "oci://$ref@$digest" --repo "$GITHUB_REPOSITORY" --source-digest "$rel" \
               --source-ref refs/heads/main --deny-self-hosted-runners \
-              --cert-identity "https://github.com/fjcloudaiconsulting/.github/.github/workflows/build-image.yml@refs/tags/v1" >/dev/null \
+              --cert-identity-regex "$signer" >/dev/null \
               || { echo "$src ($digest) has no build-image provenance for $rel on main; not releasing it" >&2; exit 1; }
             # Provenance binds the digest to the commit, not to an image name: the title tells backend from frontend.
             # Read through the verified digest, not the tag, which can move in between.

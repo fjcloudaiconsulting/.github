@@ -31,12 +31,23 @@ case $3 in
   *) echo "unexpected docker $*" >&2; exit 2;;
 esac
 """
-# `gh attestation verify` logs its arguments and exits FAKE_VERIFY_RC; `gh api` resolves the release tag to FAKE_REL.
+# `gh attestation verify` logs its arguments and exits FAKE_VERIFY_RC; the org tag list runs the script's own --jq
+# over FAKE_TAGS (unset: the API call fails); any other `gh api` resolves the release tag to FAKE_REL.
 FAKE_GH = """#!/bin/bash
 if [ "$1" = attestation ]; then echo "$*" >> "$FAKE_DIR/verify.log"; exit "${FAKE_VERIFY_RC:-0}"; fi
+case "$*" in *"repos/fjcloudaiconsulting/.github/tags?"*)
+  [ -n "${FAKE_TAGS:-}" ] || { echo "HTTP 502" >&2; exit 1; }
+  while [ $# -gt 0 ]; do [ "$1" = --jq ] && { jq -r "$2" <<<"$FAKE_TAGS"; exit; }; shift; done; exit 2;;
+esac
 echo "commit $FAKE_REL"
 """
-SIGNER = "https://github.com/fjcloudaiconsulting/.github/.github/workflows/build-image.yml@refs/tags/v1"
+PIN, PIN2 = "c" * 40, "d" * 40
+# Only v1.X.Y release tags are allowed pins: not the moving v1, another major, a pre-release or a lookalike name.
+TAGS = json.dumps([{"name": n, "commit": {"sha": c}} for n, c in (
+    ("v1.7.0", PIN), ("v1.6.2", PIN2), ("v1", "e" * 40), ("v2.0.0", "f" * 40), ("v10.0.0", "1" * 40),
+    ("v1.8.0-rc.1", "2" * 40), ("v1.7.0x", "3" * 40), ("v1.5.0", "not-a-sha"))])
+SIGNER = (r"^https://github\.com/fjcloudaiconsulting/\.github/\.github/workflows/build-image\.yml"
+          f"@(refs/tags/v1|{PIN}|{PIN2})$")
 
 
 def script(wf, marker):
@@ -74,7 +85,7 @@ def run(wf, marker, refs, env=None, digests=None, merged=None):
         out = d / "out"
         out.touch()
         e = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", FAKE_DIR=str(d), RUNNER_TEMP=str(d), GITHUB_SHA=SHA,
-                 GITHUB_OUTPUT=str(out), GITHUB_REPOSITORY="o/r", REF=REF, TAG=TAG, TITLE="r/backend")
+                 GITHUB_OUTPUT=str(out), GITHUB_REPOSITORY="o/r", REF=REF, TAG=TAG, TITLE="r/backend", FAKE_TAGS=TAGS)
         e.update(env or {})
         # The runner's `shell: bash` is `bash -eo pipefail`.
         p = subprocess.run(["bash", "-eo", "pipefail", "-c", script(wf, marker)], env=e, capture_output=True, text=True)
@@ -100,10 +111,10 @@ def promote(image, verify_rc=0):
 
 
 def assert_verified(t, calls, subject):
-    """One verify of subject that pins the signer workflow at v1, main, the commit SHA and GitHub-hosted runners."""
+    """One verify of subject that pins the signer workflow at v1 or a v1.X.Y commit, main, the commit SHA and GitHub-hosted runners."""
     t.assertEqual(1, len(calls))
     for part in (f"attestation verify oci://{subject} ", "--repo o/r", f"--source-digest {SHA}", "--source-ref refs/heads/main",
-                 "--deny-self-hosted-runners", f"--cert-identity {SIGNER}"):
+                 "--deny-self-hosted-runners", f"--cert-identity-regex {SIGNER}"):
         t.assertIn(part, calls[0] + " ")
 
 
@@ -118,6 +129,11 @@ class Guard(unittest.TestCase):
 
     def test_other_image_index_rebuilds(self):
         self.assertEqual((0, "skip=false\n"), guard(index(img("amd64", title="r/frontend"), img("arm64", title="r/frontend")))[:2])
+
+    def test_tag_list_failure_fails(self):
+        rc, _, _, verified = run("build-image.yml", "- id: guard", {TAG: (index(img("amd64"), img("arm64")), D_IDX)},
+                                 env={"FAKE_TAGS": ""})
+        self.assertEqual((1, []), (rc, verified))
 
     def test_unattested_index_rebuilds(self):
         self.assertEqual((0, "skip=false\n"), guard(index(img("amd64"), img("arm64")), verify_rc=1)[:2])
@@ -221,6 +237,20 @@ class Promote(unittest.TestCase):
 
     def test_not_found_refused(self):
         self.assertEqual((1, 0), self.created(None))
+
+    def test_tag_list_failure_refused(self):
+        image = index(img("amd64"), img("arm64"))
+        rc, _, created, verified = run("promote-release.yml", "- name: Promote the release commit's images",
+                                       {f"{REF}:sha-{SHA[:7]}": (image, D_IDX), f"{REF}@{D_IDX}": (image, D_IDX)},
+                                       env={"VERSION": "1.2.3", "IMAGES": "backend", "FAKE_REL": SHA, "FAKE_TAGS": ""})
+        self.assertEqual((1, [], []), (rc, created, verified))
+
+    def test_signer_regex_matches_only_v1_and_release_pins(self):
+        base = "https://github.com/fjcloudaiconsulting/.github/.github/workflows/build-image.yml@"
+        for ref, ok in (("refs/tags/v1", True), (PIN, True), (PIN2, True), ("e" * 40, False), ("f" * 40, False),
+                        ("2" * 40, False), ("refs/heads/main", False), (PIN + "x", False), ("refs/tags/v1.7.0", False)):
+            self.assertEqual(ok, bool(re.fullmatch(SIGNER.strip("^$"), base + ref)), ref)
+        self.assertIsNone(re.fullmatch(SIGNER.strip("^$"), base.replace("fjcloudaiconsulting/", "fjcloudaiconsultingX/") + PIN))
 
 
 if __name__ == "__main__":

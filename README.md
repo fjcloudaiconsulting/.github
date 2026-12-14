@@ -36,7 +36,9 @@ gh api -X PATCH repos/fjcloudaiconsulting/.github/git/refs/tags/v1 -f sha=<sha> 
 
 ## Reusable workflows
 
-Call as `fjcloudaiconsulting/.github/.github/workflows/<name>.yml@v1`. None sets `concurrency`: the caller owns it
+Call as `fjcloudaiconsulting/.github/.github/workflows/<name>.yml@v1`. A caller may pin the commit SHA of a `v1.X.Y` release
+instead: image provenance (build-image's skip guard, promote-release, cloud-infra's deploy check) accepts
+build-image signed at `@v1` or at a `v1.X.Y` release commit, never at any other ref (INFRA-292). None sets `concurrency`: the caller owns it
 (cancel superseded PR runs, never cancel `main`).
 
 **pr-title** (no inputs):
