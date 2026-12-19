@@ -12,7 +12,8 @@ runs:
       with:
         working-directory: ${{ inputs.working-directory }}
         version-file: ${{ hashFiles(format('{0}/.tool-versions', inputs.working-directory)) != '' && '.tool-versions' || '' }}
-        enable-cache: true
+        # Self-hosted runners keep ~/.cache/uv between jobs: restoring GitHub's copy only costs a download (12 s at home).
+        enable-cache: ${{ runner.environment == 'github-hosted' }}
         # Relative to working-directory: setup-uv resolves the glob against it.
         cache-dependency-glob: uv.lock
     - shell: bash
