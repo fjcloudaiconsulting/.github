@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.2](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.1...v1.7.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** update github-actions non-major ([#42](https://github.com/fjcloudaiconsulting/.github/issues/42)) ([d1b9239](https://github.com/fjcloudaiconsulting/.github/commit/d1b92390669d895cf1039314f3f475ce3759a58d))
+
 ## [1.7.1](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.0...v1.7.1) (2026-12-14)
 
 
