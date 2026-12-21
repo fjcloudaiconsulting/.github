@@ -122,6 +122,13 @@ the default; deviate only with a reason written in the repo's CONTRIBUTING.md.
   An app on the FastAPI + uv / Next.js + pnpm stack SHOULD also extend `github>fjcloudaiconsulting/.github:app-stack#v1`
   (`app-stack.json`) and keep in its own config only the rules specific to it.
 - SHOULD skip jobs whose area did not change, failing open when detection is unsure.
+- MAY run a job on the org's self-hosted runners, `runs-on: [self-hosted, homelab]` (six VMs, one job each), when it is
+  a long single-process step such as a pytest shard without `-n`, and a measured run beats GitHub's. Fork pull requests
+  stay on GitHub's runners:
+  `runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted", "homelab"]') }}`.
+  Image builds, provenance and releases MUST stay on GitHub-hosted runners (promotion denies self-hosted signers).
+  Jobs that already use several cores SHOULD stay on GitHub. There is no fallback: while the runners are busy or
+  offline, these jobs wait.
 
 ## 10. Local development
 
