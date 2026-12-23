@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.4](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.3...v1.7.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **conformance:** accept shared workflows pinned to a release commit ([#49](https://github.com/fjcloudaiconsulting/.github/issues/49)) ([b4201d4](https://github.com/fjcloudaiconsulting/.github/commit/b4201d4ed8074bd6468f450ac034c716920fda05))
+
 ## [1.7.3](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.2...v1.7.3) (2026-12-23)
 
 
