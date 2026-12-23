@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.3](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.2...v1.7.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **actions:** skip GitHub's package cache on self-hosted runners ([#45](https://github.com/fjcloudaiconsulting/.github/issues/45)) ([e2abbeb](https://github.com/fjcloudaiconsulting/.github/commit/e2abbebf23a59a63256858e6083e764a9aae3c8b))
+
 ## [1.7.2](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.1...v1.7.2) (2026-12-20)
 
 
