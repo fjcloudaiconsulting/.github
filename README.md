@@ -214,7 +214,7 @@ Stages an app does not have are simply absent; app-specific jobs keep their own 
 `conformance/probe.py` checks each app repo (public API only) against the release contract; the `conformance`
 workflow runs it weekly and on dispatch (`targets`: space list of `owner/repo[@ref]`) and keeps one issue
 `Conformance drift: <repo>` per drifting repo (closed when clean). Probed: `main` is protected (not each rule) and the required
-`Backend Checks` (plus `Frontend Checks` when the repo has a top-level `frontend/`), actions pinned by SHA (or `./`, `docker://@sha256`, shared `@v1`), calls to the shared
+`Backend Checks` (plus `Frontend Checks` when the repo has a top-level `frontend/`), actions pinned by SHA (or `./`, `docker://@sha256`, shared `@v1` or the commit of a `v1.X.Y` release, which counts as `@v1` below), calls to the shared
 `pr-title`, `build-image` and `release` workflows at `@v1` (no direct `promote-release`/`smoke`), release-please config (`simple`, `bump-minor-pre-major`), `version.txt`, manifest, `CHANGELOG.md`,
 `.env.example`, and the Renovate preset `#v1`. The shared CI standard is enforced too: `.github/workflows/ci.yml` exists; every
 `actions/checkout` sets `persist-credentials: false`; a third-party action the org also pins has the same major (`# vX`

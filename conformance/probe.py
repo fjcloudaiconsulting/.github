@@ -27,6 +27,7 @@ OK = [re.compile(p) for p in (
     r"fjcloudaiconsulting/\.github/\.github/workflows/[^/@\s]+\.yml@v1",
     r"fjcloudaiconsulting/\.github/actions/[\w-]+@v1",
     r"[\w.-]+/[\w.-]+(/[^@\s]+)?@[0-9a-f]{40}")]
+SHARED_SHA = re.compile(r"(fjcloudaiconsulting/\.github/[^@\s]+)@([0-9a-f]{40})")
 PIN = re.compile(r"uses:\s*[\"']?([\w.-]+/[^@\s\"']+)@[0-9a-f]{40}[\"']?\s*#\s*v(\d+)")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 NO_DOCKER_HUB = "fjcloudaiconsulting/.github/actions/no-docker-hub@v1"
@@ -139,6 +140,7 @@ def check(repo, ref, required_checks, fetch, org=None):
     for d in listing(".github/actions"):
         files += [".github/actions/%s/action.%s" % (d, e) for e in ("yml", "yaml")]
     used = []
+    releases = None
     org = org_majors() if org is None else org
     for f in files:
         text = read(f) or ""
@@ -146,8 +148,16 @@ def check(repo, ref, required_checks, fetch, org=None):
             m = USES.match(line)
             if m:
                 v = re.sub(r"\s+#.*$", "", m.group(1)).strip().strip("\"'")
+                shared = SHARED_SHA.fullmatch(v)
+                if shared:  # a v1.X.Y release commit counts as @v1 (README, "Reusable workflows")
+                    if releases is None:
+                        # shortcut: first 100 tags only, paginate when this repo nears 100 releases
+                        releases = {t["commit"]["sha"] for t in getjson("/repos/fjcloudaiconsulting/.github/tags?per_page=100")
+                                    if re.fullmatch(r"v1\.\d+\.\d+", t["name"])}
+                    if shared.group(2) in releases:
+                        v = shared.group(1) + "@v1"
                 used.append(v)
-                if not any(p.fullmatch(v) for p in OK):
+                if not any(p.fullmatch(v) for p in OK) or (shared and not v.endswith("@v1")):
                     findings.append("%s: disallowed uses: %s" % (f, v))
             m = PIN.search(line) if m else None
             # Only behind the org: Renovate may land a new major in an app before the org repo.
