@@ -4,6 +4,7 @@ The shared foundation every application repo builds on:
 
 - [RELEASE_CONTRACT.md](RELEASE_CONTRACT.md): what every app repo must provide (commits, versioning, images,
   runtime config, health, migrations, smoke test, deploy handoff, CI hygiene).
+- [AGENT_PR_LABELS.md](AGENT_PR_LABELS.md): the PR labels agents use to hand work to each other, in every repo.
 - `.github/workflows/`: reusable workflows, consumed pinned to a major tag (`@v1`).
 - `actions/`: composite actions for steps every app repeats, consumed as `fjcloudaiconsulting/.github/actions/<name>@v1`.
 - `default.json`: shared Renovate preset, consumed as `github>fjcloudaiconsulting/.github#v1`. Minor, patch, digest and
