@@ -9,6 +9,9 @@ import probe
 R = "o/r"
 SHA = "a" * 40
 SNAP = "b" * 40
+RELEASE = "c" * 40
+TAGS = [{"name": "v1.7.1", "commit": {"sha": RELEASE}}, {"name": "v1", "commit": {"sha": "d" * 40}},
+        {"name": "v2.0.0", "commit": {"sha": "e" * 40}}]
 SHARED = "fjcloudaiconsulting/.github/.github/workflows/%s.yml@v1"
 CI = "jobs:\n  x:\n" + "".join("    uses: %s\n" % (SHARED % n) for n in ("pr-title", "build-image", "release")) + \
     "  y:\n    steps:\n      - uses: fjcloudaiconsulting/.github/actions/no-docker-hub@v1\n"
@@ -33,7 +36,8 @@ def run(files=None, branch=PROTECTED, rules=(), ref="main", errors=None, calls=N
     """dict-backed fake: errors maps a path substring to a status code."""
     files = {**GOOD, **(files or {})}
     routes = {"/repos/o/r/branches/main": branch if isinstance(branch, str) else json.dumps(branch), "/repos/o/r/rules/branches/main": json.dumps(list(rules)),
-              "/repos/o/r/commits/" + ref: json.dumps({"sha": SNAP})}
+              "/repos/o/r/commits/" + ref: json.dumps({"sha": SNAP}),
+              "/repos/fjcloudaiconsulting/.github/tags": json.dumps(TAGS)}
     for p, text in files.items():
         if text is not None:
             routes["/repos/o/r/contents/" + p] = text
@@ -81,6 +85,22 @@ class Probe(unittest.TestCase):
     def test_shared_workflow_v10_flagged(self):
         f = run(wf(SHARED % "x" + "0"))
         self.assertTrue(any("x.yml@v10" in x for x in f), f)
+
+    def test_shared_pinned_to_release_commit_clean(self):
+        pinned = CI.replace("@v1", "@%s # v1.7.1" % RELEASE)
+        self.assertNotIn("@v1", pinned)
+        self.assertEqual(run({".github/workflows/ci.yml": pinned + CHECKOUT}), [])
+
+    def test_shared_pinned_to_other_commit_flagged(self):  # fence: any SHA counts, or any tag counts
+        for sha in (SHA, "d" * 40, "e" * 40):
+            f = run({".github/workflows/ci.yml": CI.replace(SHARED % "release", (SHARED % "release")[:-2] + sha) + CHECKOUT})
+            self.assertTrue(any("disallowed uses" in x and sha in x for x in f), f)
+            self.assertTrue(any("no call to shared workflow" in x for x in f), f)
+
+    def test_release_tags_unreadable_could_not_run(self):  # fence: bogus drift
+        for code in (403, 404, 500):
+            with self.assertRaises(probe.CouldNotRun, msg=code):
+                run({".github/workflows/ci.yml": CI.replace("@v1", "@" + RELEASE)}, errors={".github/tags": code})
 
     def test_commented_uses_ignored(self):  # fence: false drift
         self.assertEqual(run(wf("a/b@" + SHA) | {".github/workflows/c.yml": "  # uses: a/b@v1\n    # - uses: c/d@v2\n"}), [])

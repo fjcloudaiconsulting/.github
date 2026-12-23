@@ -4,7 +4,7 @@ Every application repo in `fjcloudaiconsulting` meets this contract. It fixes **
 not implementation: language versions, test strategy and extra checks stay per repo.
 
 Shared building blocks live in this repo and are consumed pinned to a major tag
-(`uses: fjcloudaiconsulting/.github/.github/workflows/<name>.yml@v1`, Renovate preset `#v1`). A change to
+(`uses: fjcloudaiconsulting/.github/.github/workflows/<name>.yml@v1`, Renovate preset `#v1`) or to the commit SHA of a `v1.X.Y` release (workflows and actions only). A change to
 them never reaches an app until the app bumps the tag.
 
 The conformance probe checks the items listed in README.md; every other `MUST` is checked by review. `SHOULD` items are
