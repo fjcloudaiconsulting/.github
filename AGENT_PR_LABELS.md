@@ -137,7 +137,7 @@ decides who acts on a PR; the Jira label mirrors it so the ticket tells the same
 | `changes-requested` | In Progress, `changes-requested` |
 | `review-passed` | In Progress, `ready-to-merge` |
 | `needs-owner`, ready or draft | In Progress, no review label, plus `needs-owner` and a comment: `needs-owner for PR #<n>: <the question>` |
-| Merged | Done, with the review label, the builder's label (`dev1`, `dev2`, `dev-laptop`, ...) and a PR hold removed |
+| Merged | Done, with the review label, the builder's label (`dev1`, `dev2`, `dev-laptop`, `agents-laptop`, ...) and a PR hold removed |
 
 - A ticket carries at most one review label: `needs-review`, `changes-requested` or `ready-to-merge`.
 - `needs-owner` also marks owner decisions that have nothing to do with a PR. Remove it only when your own
@@ -145,8 +145,9 @@ decides who acts on a PR; the Jira label mirrors it so the ticket tells the same
 - Leave tickets labelled `agents-laptop` to Hermes.
 - Add `agents-laptop` to a To Do ticket that needs no human input, so the Hermes picker starts it: no `needs-owner`,
   `needs-decision`, `needs-design`, `needs-spec`, `operator-only`, one-way door or `state-*` label, nothing destructive or in
-  production, and no other agent's claim or builder label on it. Say why in a comment on the ticket. Otherwise only the
-  owner adds it.
+  production, no other agent's claim or builder label on it, and everything it depends on already merged (Hermes builds
+  from `main` and checks nothing else). In the same edit, remove your own builder label (`dev1`, `dev2`, `dev-laptop`, ...)
+  if the ticket carries it, and say why in a comment on the ticket. Otherwise only the owner adds it.
 - Building any other ticket: move it to In Progress when you start and link the PR.
 - A problem outside the PR's ticket becomes a backlog ticket with evidence (file:line, how to reproduce, expected result),
   outside the sprint.
