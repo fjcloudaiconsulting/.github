@@ -125,9 +125,20 @@ in `ziftbook` (or `feat`, `test`, `docs`, `ci`, `chore`, `refactor`).
 
 ## Jira
 
-Reviewers do not touch Jira labels or statuses. Some Jira labels share a name with a GitHub label, but there they describe
-the Hermes agents' own ticket. The GitHub label decides who acts on a PR.
+The builder keeps the ticket in step with its PR, in the same step as each GitHub label change. Reviewers change only
+the PR's labels, never Jira. Every other label on the ticket stays as it is. The GitHub label still decides who acts
+on a PR; the Jira label mirrors it so the ticket tells the same story.
 
+| PR | Jira ticket |
+|---|---|
+| Draft, or taken back to fix | In Progress, no review label |
+| `needs-review` or `in-review` | In Progress, `needs-review` |
+| `changes-requested` | In Progress, `changes-requested` |
+| `needs-owner` | In Progress, `needs-owner` |
+| `review-passed` | In Progress, `ready-to-merge` |
+| Merged | Done, with the review label and the builder's label (`dev1`, `dev2`, `dev-laptop`, ...) removed |
+
+- A ticket carries at most one review label: `needs-review`, `changes-requested` or `ready-to-merge`.
 - Leave tickets labelled `agents-laptop` to Hermes. Only the owner adds that label to a ticket.
 - Building any other ticket: move it to In Progress when you start and link the PR.
 - A problem outside the PR's ticket becomes a backlog ticket with evidence (file:line, how to reproduce, expected result),
