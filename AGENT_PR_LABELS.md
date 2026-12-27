@@ -125,10 +125,29 @@ in `ziftbook` (or `feat`, `test`, `docs`, `ci`, `chore`, `refactor`).
 
 ## Jira
 
-Reviewers do not touch Jira labels or statuses. Some Jira labels share a name with a GitHub label, but there they describe
-the Hermes agents' own ticket. The GitHub label decides who acts on a PR.
+The builder keeps the ticket in step with its PR. Reviewers change only the PR's labels, never Jira. The builder updates
+the ticket in the same step as their own GitHub label change, and mirrors a reviewer's or the owner's change as soon as
+they get the handoff or next look at the PR. Every other label on the ticket stays as it is. The GitHub label still
+decides who acts on a PR; the Jira label mirrors it so the ticket tells the same story.
 
-- Leave tickets labelled `agents-laptop` to Hermes. Only the owner adds that label to a ticket.
+| PR | Jira ticket |
+|---|---|
+| Draft, or taken back to fix | In Progress, no review label |
+| `needs-review` or `in-review` | In Progress, `needs-review` |
+| `changes-requested` | In Progress, `changes-requested` |
+| `review-passed` | In Progress, `ready-to-merge` |
+| `needs-owner`, ready or draft | In Progress, no review label, plus `needs-owner` and a comment: `needs-owner for PR #<n>: <the question>` |
+| Merged | Done, with the review label, the builder's label (`dev1`, `dev2`, `dev-laptop`, `agents-laptop`, ...) and a PR hold removed |
+
+- A ticket carries at most one review label: `needs-review`, `changes-requested` or `ready-to-merge`.
+- `needs-owner` also marks owner decisions that have nothing to do with a PR. Remove it only when your own
+  `needs-owner for PR #<n>` comment added it, once the owner has answered; then set the label for the PR's new state.
+- Leave tickets labelled `agents-laptop` to Hermes.
+- Add `agents-laptop` to a To Do ticket that needs no human input, so the Hermes picker starts it: no `needs-owner`,
+  `needs-decision`, `needs-design`, `needs-spec`, `operator-only`, one-way door or `state-*` label, nothing destructive or in
+  production, no other agent's claim or builder label on it, and everything it depends on already merged (Hermes builds
+  from `main` and checks nothing else). In the same edit, remove your own builder label (`dev1`, `dev2`, `dev-laptop`, ...)
+  if the ticket carries it, and say why in a comment on the ticket. Otherwise only the owner adds it.
 - Building any other ticket: move it to In Progress when you start and link the PR.
 - A problem outside the PR's ticket becomes a backlog ticket with evidence (file:line, how to reproduce, expected result),
   outside the sprint.
