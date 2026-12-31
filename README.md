@@ -54,11 +54,16 @@ jobs:
 ```
 
 **build-image** (one image per call, runs on PRs without pushing, pushes `sha-<7>` on `main`). It builds
-`linux/amd64` and `linux/arm64` on native GitHub runners (`ubuntu-24.04-arm`, free for public repos only), pushes each
+`linux/amd64` and `linux/arm64` on native GitHub runners (`ubuntu-24.04-arm`, billed per minute for private repos), pushes each
 by digest and tags one multi-platform index; the per-platform manifests stay untagged in GHCR and must never be deleted.
 It signs the index's build provenance (`actions/attest-build-provenance`), so the caller also grants `id-token: write`
 and `attestations: write`. A `sha-<7>` that already exists is reused only when that provenance verifies (built by
 `build-image@v1` from `main` at this commit on a GitHub-hosted runner); anything else is rebuilt over.
+Attestations need a public repo on our plan, so it can also sign the index with the caller's own key: the optional secret
+`COSIGN_PRIVATE_KEY`, kept in the caller's `release` environment (`main` only) and passed by name. Without it nothing is
+signed and nothing fails. Make the key pair with `COSIGN_PASSWORD='' cosign generate-key-pair`, one per repo. The signature
+is not in the public transparency log, so check it with (cosign 3.1.7 or later)
+`cosign verify --key cosign.pub --rekor-threshold=0 <image>@<digest>`.
 Example in the ziftbook shape: `migrations` is built from `backend/` with a different target, `frontend` takes the backend as a named context:
 
 ```yaml
@@ -77,6 +82,8 @@ jobs:
       context: ${{ matrix.context }}
       target: ${{ matrix.target }}
       build-contexts: ${{ matrix.build-contexts }}   # optional input: file
+    secrets:
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
 ```
 
 **release** (replaces calling promote-release and smoke directly): release-please, then promote and smoke on
