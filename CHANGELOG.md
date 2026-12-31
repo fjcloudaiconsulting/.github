@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.4...v1.8.0) (2026-12-31)
+
+
+### Features
+
+* **build-image:** sign images with the caller's own key (INFRA-299) ([#52](https://github.com/fjcloudaiconsulting/.github/issues/52)) ([922b485](https://github.com/fjcloudaiconsulting/.github/commit/922b4851fae8fca13b0c01187fada0c3d60d1ee1))
+
 ## [1.7.4](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.3...v1.7.4) (2026-12-23)
 
 
