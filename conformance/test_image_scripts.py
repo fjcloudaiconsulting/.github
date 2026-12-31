@@ -197,6 +197,11 @@ class Merge(unittest.TestCase):
     def test_bad_index_after_create_fails(self):
         self.assertNotEqual(0, merge(DIGESTS, GOOD, index(img("amd64"), img("s390x")))[0])
 
+    def test_signs_before_attesting(self):
+        # meta skips an attested image, so an image attested before a failed signature would stay unsigned for good.
+        t = (WF / "build-image.yml").read_text()
+        self.assertLess(t.index("cosign sign "), t.index("uses: actions/attest@"))
+
 
 class Promote(unittest.TestCase):
     def created(self, image, verify_rc=0):

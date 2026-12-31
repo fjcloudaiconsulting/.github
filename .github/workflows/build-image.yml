@@ -6,6 +6,9 @@ on:
       file: {type: string, default: ''}
       target: {type: string, default: ''}
       build-contexts: {type: string, default: ''}
+    secrets:
+      # Signs the image; lives in the caller's `release` environment. Not passed or not set: the image is not signed.
+      COSIGN_PRIVATE_KEY: {required: false}
 
 # One multi-platform index per tag: each platform builds on its own native runner (no QEMU) and pushes by digest,
 # then `merge` tags the index sha-<7>. Nodes of either architecture pull the same tag.
@@ -105,7 +108,7 @@ jobs:
       matrix:
         include:
           - {platform: linux/amd64, arch: amd64, runner: ubuntu-latest}
-          # Native arm64 runner: free for public repos. A private caller would need a paid arm runner or QEMU.
+          # Native arm64 runner: free for public repos, billed per minute for private ones.
           - {platform: linux/arm64, arch: arm64, runner: ubuntu-24.04-arm}
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -166,6 +169,10 @@ jobs:
     needs: [meta, build]
     if: needs.meta.outputs.push == 'true' && needs.meta.outputs.skip != 'true'
     runs-on: ubuntu-latest
+    # Only for the signing key: no deployment record per image.
+    environment: {name: release, deployment: false}
+    env:
+      SIGN: ${{ secrets.COSIGN_PRIVATE_KEY != '' }}
     permissions:
       contents: read
       packages: write
@@ -211,6 +218,22 @@ jobs:
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "bad index digest for $TAG: '$digest'" >&2; exit 1; }
           echo "$TAG -> $digest"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      # Before the attestation: meta skips an attested image, so a run that failed here must leave none.
+      - if: env.SIGN == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7 # the action's default lacks the fixes of v3.1.6; drop this once it is newer
+      - name: Sign the index
+        if: env.SIGN == 'true'
+        shell: bash
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ''
+          SUBJECT: ${{ needs.meta.outputs.ref }}@${{ steps.merge.outputs.digest }}
+        run: |
+          # An empty signing config: nothing goes to the public transparency log.
+          cosign signing-config create --out "$RUNNER_TEMP/signing-config.json"
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY --signing-config "$RUNNER_TEMP/signing-config.json" "$SUBJECT"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ needs.meta.outputs.ref }}
