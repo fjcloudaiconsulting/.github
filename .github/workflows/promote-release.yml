@@ -3,6 +3,8 @@ on:
     inputs:
       version: {type: string, required: true}
       images: {type: string, required: true}
+      # Public half of COSIGN_PRIVATE_KEY (PEM). Set: every image must also carry a signature by it.
+      signing-key: {type: string, default: ''}
 
 jobs:
   promote:
@@ -20,9 +22,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+      - if: inputs.signing-key != ''
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7 # the version build-image signs with
       - name: Promote the release commit's images
         shell: bash
         env:
+          SIGNING_KEY: ${{ inputs.signing-key }}
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version: $VERSION" >&2; exit 1; }
@@ -62,6 +69,12 @@ jobs:
               --source-ref refs/heads/main --deny-self-hosted-runners \
               --cert-identity-regex "$signer" >/dev/null \
               || { echo "$src ($digest) has no build-image provenance for $rel on main; not releasing it" >&2; exit 1; }
+            # The repo's own signature, which still works once the repo is private and attestations do not (INFRA-302).
+            # It names no release: the version and revision labels below do, under the same digest.
+            if [ -n "$SIGNING_KEY" ]; then
+              cosign verify --key env://SIGNING_KEY --rekor-threshold=0 "$ref@$digest" >/dev/null \
+                || { echo "$src ($digest) is not signed with the repo's key; not releasing it" >&2; exit 1; }
+            fi
             # Provenance binds the digest to the commit, not to an image name: the title tells backend from frontend.
             # Read through the verified digest, not the tag, which can move in between.
             # .Image is one config for a single-platform image, a map of platform -> config for an index.
