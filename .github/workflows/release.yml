@@ -4,6 +4,7 @@ on:
       images: {type: string, required: true}
       health-url: {type: string, required: true}
       compose-file: {type: string, required: false, default: compose.smoke.yaml}
+      signing-key: {type: string, default: ''} # see promote-release
     outputs:
       release_created:
         value: ${{ jobs.release.outputs.release_created }}
@@ -128,6 +129,7 @@ jobs:
     with:
       version: ${{ needs.release.outputs.version }}
       images: ${{ inputs.images }}
+      signing-key: ${{ inputs.signing-key }}
 
   smoke:
     needs: [release, promote]
