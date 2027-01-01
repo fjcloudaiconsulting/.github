@@ -52,7 +52,8 @@ the default; deviate only with a reason written in the repo's CONTRIBUTING.md.
   Promotion verifies it (signer workflow at `v1`, `refs/heads/main`, the release commit, GitHub-hosted runner)
   and refuses a digest without one: labels alone do not prove where an image came from.
 - SHOULD pass `COSIGN_PRIVATE_KEY` to `build-image`, so the index is also signed with the repo's own key. Attestations do not
-  work on a private repo on our plan; the signature does.
+  work on a private repo on our plan; the signature does. Once its builds are signed, the repo SHOULD also pass the public
+  key to `release` as `signing-key`: promotion then refuses an image without that signature.
 - MUST NOT publish `latest` or floating tags.
 - MUST set OCI labels `org.opencontainers.image.source`, `.revision`, `.version`, `.title`.
 - MUST run as a non-root user. SHOULD pin base images by digest (Renovate keeps them current).

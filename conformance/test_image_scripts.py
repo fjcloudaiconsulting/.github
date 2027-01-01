@@ -41,6 +41,12 @@ case "$*" in *"repos/fjcloudaiconsulting/.github/tags?"*)
 esac
 echo "commit $FAKE_REL"
 """
+# One signature: on FAKE_SIGNED, by the key FAKE_SIGNER. Like cosign, `env://NAME` reads the key from that variable.
+FAKE_COSIGN = """#!/bin/bash
+echo "$*" >> "$FAKE_DIR/cosign.log"
+[ "$1 $2 $3 $4" = "verify --key env://SIGNING_KEY --rekor-threshold=0" ] && [ $# = 5 ] || { echo "unexpected cosign $*" >&2; exit 2; }
+[ "$SIGNING_KEY" = "$FAKE_SIGNER" ] && [ "$5" = "$FAKE_SIGNED" ] || { echo "no signatures found" >&2; exit 10; }
+"""
 PIN, PIN2 = "c" * 40, "d" * 40
 # Only v1.X.Y release tags are allowed pins: not the moving v1, another major, a pre-release or a lookalike name.
 TAGS = json.dumps([{"name": n, "commit": {"sha": c}} for n, c in (
@@ -69,7 +75,7 @@ def run(wf, marker, refs, env=None, digests=None, merged=None):
     """refs: {ref: (image_json, manifest_digest)}. Returns (exit code, GITHUB_OUTPUT text, create calls, verify calls)."""
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
-        for name, body in (("docker", FAKE_DOCKER), ("gh", FAKE_GH)):
+        for name, body in (("docker", FAKE_DOCKER), ("gh", FAKE_GH), ("cosign", FAKE_COSIGN)):
             (d / name).write_text(body)
             (d / name).chmod(0o755)
         k = lambda r: re.sub(r"[/:@]", "_", r)
@@ -85,7 +91,8 @@ def run(wf, marker, refs, env=None, digests=None, merged=None):
         out = d / "out"
         out.touch()
         e = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", FAKE_DIR=str(d), RUNNER_TEMP=str(d), GITHUB_SHA=SHA,
-                 GITHUB_OUTPUT=str(out), GITHUB_REPOSITORY="o/r", REF=REF, TAG=TAG, TITLE="r/backend", FAKE_TAGS=TAGS)
+                 GITHUB_OUTPUT=str(out), GITHUB_REPOSITORY="o/r", REF=REF, TAG=TAG, TITLE="r/backend", FAKE_TAGS=TAGS,
+                 SIGNING_KEY="", FAKE_SIGNER="the key", FAKE_SIGNED=f"{REF}@{D_IDX}")
         e.update(env or {})
         # The runner's `shell: bash` is `bash -eo pipefail`.
         p = subprocess.run(["bash", "-eo", "pipefail", "-c", script(wf, marker)], env=e, capture_output=True, text=True)
@@ -102,12 +109,12 @@ def merge(digests, refs, merged):
     return run("build-image.yml", "- name: Merge the platform images", refs, digests=digests, merged=merged)
 
 
-def promote(image, verify_rc=0):
+def promote(image, verify_rc=0, **env):
     refs = {f"{REF}:sha-{SHA[:7]}": (image, D_IDX), f"{REF}@{D_IDX}": (image, D_IDX)} if image else {}
     # The run's own commit is not the release commit, so a check against GITHUB_SHA would show.
     return run("promote-release.yml", "- name: Promote the release commit's images", refs,
                env={"VERSION": "1.2.3", "IMAGES": "backend", "FAKE_REL": SHA, "GITHUB_SHA": OTHER,
-                    "FAKE_VERIFY_RC": str(verify_rc)})
+                    "FAKE_VERIFY_RC": str(verify_rc), **env})
 
 
 def assert_verified(t, calls, subject):
@@ -226,6 +233,33 @@ class Promote(unittest.TestCase):
 
     def test_unattested_refused(self):
         self.assertEqual((1, 0), self.created(index(img("amd64"), img("arm64")), verify_rc=1))
+
+    def test_signed_promoted(self):
+        rc, _, created, verified = promote(index(img("amd64"), img("arm64")), SIGNING_KEY="the key")
+        self.assertEqual((0, 1, 1), (rc, len(created), len(verified)))  # next to the attestation, not instead of it
+
+    def test_not_signed_with_the_key_refused(self):
+        image = index(img("amd64"), img("arm64"))
+        for name, env in (("unsigned", {"FAKE_SIGNED": ""}), ("another key", {"FAKE_SIGNER": "another"}),
+                          ("another digest", {"FAKE_SIGNED": f"{REF}@{D_AMD}"}), ("only the tag", {"FAKE_SIGNED": TAG})):
+            with self.subTest(name):
+                rc, _, created, _ = promote(image, SIGNING_KEY="the key", **env)
+                self.assertEqual((1, []), (rc, created))
+
+    def test_signature_replaces_no_other_check(self):
+        good = index(img("amd64"), img("arm64"))
+        for name, image, verify_rc in (("unattested", good, 1), ("a dev build", index(img("amd64", version="1.2.3-dev+abc1234"),
+                                                                                    img("arm64", version="1.2.3-dev+abc1234")), 0)):
+            with self.subTest(name):
+                rc, _, created, _ = promote(image, verify_rc, SIGNING_KEY="the key")
+                self.assertEqual((1, []), (rc, created))
+
+    def test_no_key_needs_no_signature(self):
+        self.assertEqual(0, promote(index(img("amd64"), img("arm64")), FAKE_SIGNED="")[0])
+
+    def test_release_hands_the_key_to_promote(self):
+        self.assertIn("      signing-key: ${{ inputs.signing-key }}\n", (WF / "release.yml").read_text())
+        self.assertIn("          SIGNING_KEY: ${{ inputs.signing-key }}\n", (WF / "promote-release.yml").read_text())
 
     # Label handling only: build-image attests indexes, so a real single-platform tag has no provenance and fails verify.
     def test_single_platform_promoted(self):

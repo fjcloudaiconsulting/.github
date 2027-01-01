@@ -65,6 +65,7 @@ Attestations need a public repo on our plan, so it can also sign the index with 
 signed and nothing fails. Make the key pair with `COSIGN_PASSWORD='' cosign generate-key-pair`, one per repo. The signature
 is not in the public transparency log, so check it with (cosign 3.1.7 or later)
 `cosign verify --key cosign.pub --rekor-threshold=0 <image>@<digest>`.
+To have promotion check it, pass the public key to `release` as `signing-key`.
 Example in the ziftbook shape: `migrations` is built from `backend/` with a different target, `frontend` takes the backend as a named context:
 
 ```yaml
@@ -97,7 +98,8 @@ declares `environment: release`, so the caller needs `RELEASE_APP_ID` /
 settle whether environment secrets reach a called workflow without it, and a missing secret is an empty string, not an
 error.
 Reusable-workflow permissions are capped by the caller's, so the caller grants all of them. Inputs: `images` (space
-list), `health-url`, `compose-file` (default `compose.smoke.yaml`); outputs `release_created`, `version`. It calls
+list), `health-url`, `compose-file` (default `compose.smoke.yaml`), `signing-key` (the public key, PEM; optional: when set, an
+image without a signature by it is not released); outputs `release_created`, `version`. It calls
 promote-release and smoke at `@v1` (full ref), so changes to those reach apps once `v1` moves.
 
 ```yaml
