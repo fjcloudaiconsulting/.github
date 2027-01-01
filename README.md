@@ -42,7 +42,8 @@ instead: image provenance (build-image's skip guard, promote-release, cloud-infr
 build-image signed at `@v1` or at a `v1.X.Y` release commit, never at any other ref (INFRA-292). None sets `concurrency`: the caller owns it
 (cancel superseded PR runs, never cancel `main`).
 
-**pr-title** (no inputs):
+**pr-title** (optional input `runner`, JSON, default `'"ubuntu-latest"'`; contract section 9 says when a private repo may pass
+`${{ github.event.pull_request.head.repo.fork && '"ubuntu-latest"' || '["self-hosted", "homelab"]' }}`):
 
 ```yaml
 on:
