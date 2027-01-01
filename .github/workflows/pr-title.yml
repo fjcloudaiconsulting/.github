@@ -1,10 +1,14 @@
-on: workflow_call
+on:
+  workflow_call:
+    inputs:
+      # JSON: a label or a list of labels.
+      runner: {type: string, default: '"ubuntu-latest"'}
 
 permissions: {}
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runner) }}
     steps:
       - name: Conventional Commit title
         shell: bash
