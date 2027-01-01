@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0](https://github.com/fjcloudaiconsulting/.github/compare/v1.8.0...v1.9.0) (2027-01-01)
+
+
+### Features
+
+* **pr-title:** optional runner input (INFRA-270) ([#55](https://github.com/fjcloudaiconsulting/.github/issues/55)) ([09b7ad3](https://github.com/fjcloudaiconsulting/.github/commit/09b7ad389cdaaddae4ee0a7ead82ddaf7aba2f82))
+* **promote-release:** check the repo's own image signature (INFRA-302) ([#54](https://github.com/fjcloudaiconsulting/.github/issues/54)) ([380541a](https://github.com/fjcloudaiconsulting/.github/commit/380541afc3807e10372c95af9dbfc7890e7abbaf))
+
 ## [1.8.0](https://github.com/fjcloudaiconsulting/.github/compare/v1.7.4...v1.8.0) (2026-12-31)
 
 
